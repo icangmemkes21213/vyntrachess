@@ -314,6 +314,10 @@ header a[title="Support VTC"]{display:none}
 #visBoard{display:grid;grid-template-columns:repeat(8,1fr);width:min(100%,420px,55dvh);margin:auto;touch-action:manipulation}
 #visBoard button{aspect-ratio:1;border-radius:0;background:#d8b98d}#visBoard button.d{background:#a97b50}
 #visSide{font-weight:800}
+.botc{display:flex;gap:11px;align-items:center;width:100%;text-align:left;padding:9px 11px;margin-top:6px;border:2px solid transparent}
+.botc.on{border-color:#81b64c}.botc i{font-style:normal;font-size:30px}.botc span{flex:1;font-weight:800}.botc small{display:block;font-weight:400;color:#b5b3ae}.botc em{font-style:normal;color:#f3d979;font-size:12px}
+#install{width:100%;margin-top:12px;padding:12px;font-weight:800;background:#4a7fb5;color:#fff}
+.ver{margin-top:18px;text-align:center;font-size:11px;color:#777}
 </style>
 </head>
 <body>
@@ -391,15 +395,17 @@ header a[title="Support VTC"]{display:none}
     <div class="tiles">
       <button class="tile hero" data-go="review"><i>⭐</i><b>Review Game</b><small>Ambil game dari akun Chess.com atau tempel PGN</small></button>
       <button class="tile" data-go="puzzle"><i>🧩</i><b>Puzzle Harian</b><small>Asah taktik tiap hari</small></button>
-      <div class="tile"><i>🤖</i><b>Lawan Komputer</b><small>Pilih warna kamu</small><div class="pickc"><button data-play="w">♔ Putih</button><button data-play="b">♚ Hitam</button></div></div>
+      <button class="tile" data-go="play"><i>🤖</i><b>Lawan Bot</b><small id="botNow"></small></button>
       <button class="tile" data-go="board" id="resume"></button>
       <button class="tile" data-go="vision"><i>👁️</i><b>Vision</b><small id="visBest"></small></button>
       <button class="tile" data-go="miss"><i>🎯</i><b>Latih Kesalahan</b><small id="missCount"></small></button>
     </div>
+    <button id="install" style="display:none">📲 Pasang Vyntra di layar utama</button>
     <p id="homeErr"></p>
     <div id="history"></div>
     <div id="stats"></div>
     <h3 id="recentTitle">Game terbaru</h3><div id="recent"></div>
+    <p class="ver">Vyntra Chess · versi <span id="ver"></span></p>
   </div>
 </div>
 
@@ -408,6 +414,12 @@ header a[title="Support VTC"]{display:none}
   <div class="vhead"><span>⏱️ <b id="visTime">30</b></span><strong id="visTarget">e4</strong><span>✓ <b id="visScore">0</b></span></div>
   <div id="visBoard"></div>
   <div class="two"><button class="go" id="visStart">Mulai</button><button id="visSide">♔ Sisi Putih</button></div>
+</div></div>
+
+<div class="ov" id="bots"><div class="card">
+  <button class="x" id="botsClose">×</button><h3>Pilih lawan</h3>
+  <div id="botList"></div>
+  <div class="two"><button class="go" data-play="w">♔ Main Putih</button><button class="go" data-play="b" style="background:#1d1c1a">♚ Main Hitam</button></div>
 </div></div>
 
 <div class="ov" id="search"><div class="card">
@@ -421,7 +433,6 @@ header a[title="Support VTC"]{display:none}
   <button class="x" id="closeSettings">×</button><h3>Pengaturan</h3>
   <label>Tema papan<select id="theme"><option value="wood">Kayu hangat</option><option value="green">Hijau klasik</option><option value="blue">Biru</option></select></label>
   <label>Bahasa komentar<select id="lang"><option value="id">Bahasa Indonesia</option><option value="en">English</option></select></label>
-  <label>Level komputer<select id="level"><option value="easy">Mudah</option><option value="mid">Sedang</option><option value="hard">Sulit</option></select></label>
   <label>Kecepatan animasi bidak<select id="anim"><option value="slow">Lambat</option><option value="normal">Normal</option><option value="fast">Cepat</option></select></label>
   <label><input type="checkbox" id="buzz"> Getar saat makan dan skak (HP)</label>
   <label><input type="checkbox" id="piece"> Suara bidak</label>
@@ -610,23 +621,43 @@ function askPromotion(from,to,color){
   });
   board.append(box);
 }
-const LEVELS={easy:[1,'depth 3'],mid:[8,'depth 7'],hard:[20,'depth 11']};
+/* skill & kedalaman Stockfish; acak = peluang jalan asal (biar bot pemula bisa dikalahkan) */
+const BOTS=[
+  {id:'kitty',name:'Si Mungil',face:'🐱',stars:1,info:'Baru belajar, sering asal jalan',skill:0,go:'depth 1',rnd:.55,hello:'Miaw! Aku baru belajar, pelan-pelan ya.'},
+  {id:'mimi',name:'Mimi',face:'😺',stars:2,info:'Santai, kadang lengah',skill:2,go:'depth 3',rnd:.22,hello:'Halo! Main santai aja yuk.'},
+  {id:'oyen',name:'Si Oyen',face:'😼',stars:3,info:'Suka menyerang',skill:8,go:'depth 6',rnd:.04,hello:'Siap-siap, aku suka nyerang!'},
+  {id:'bang',name:'Bang Catur',face:'🧔',stars:4,info:'Pemain warkop berpengalaman',skill:14,go:'depth 9',rnd:0,hello:'Ngopi dulu, baru kita adu taktik.'},
+  {id:'master',name:'Master VTC',face:'🦁',stars:5,info:'Kekuatan penuh',skill:20,go:'depth 12',rnd:0,hello:'Tunjukkan permainan terbaikmu.'}
+];
+const theBot=()=>BOTS.find(b=>b.id===cfg.bot)||BOTS[2];
+function botSays(m,mine){
+  const pick=a=>a[Math.random()*a.length|0];
+  if(m.san.includes('#'))return mine?'Wah, aku kena mat! Hebat.':'Skakmat! Makasih sudah main.';
+  if(m.san.includes('+'))return mine?pick(['Eh, rajaku diganggu!','Skak? Berani juga.']):pick(['Skak!','Awas rajamu.']);
+  if(m.captured==='q')return mine?pick(['Menteriku! Aduh.','Sakit banget itu.']):pick(['Menterinya aku ambil ya.','Rezeki nomplok!']);
+  if(m.captured)return mine?pick(['Boleh juga.','Hmm, kena.']):pick(['Nyam!','Aku ambil ini.']);
+  return '';
+}
 function startBot(from){
   const fen=typeof from==='string'?from:fenAt(cur),c=new Chess(fen);
   if(c.game_over())return;
   stop();drill=null;const ev=evals[cur]||0;leaveExplore();
-  expMode=true;expChess=c;expEval=ev;expMove=null;bot={side:c.turn(),thinking:false,fen};render();
+  expMode=true;expChess=c;expEval=ev;expMove=null;bot={side:c.turn(),thinking:false,fen,say:theBot().hello};render();
 }
 async function botReply(){
   const game=bot,fen=expChess.fen();
   if(expChess.game_over())return render();
   game.thinking=true;coach();
-  const[skill,go]=LEVELS[cfg.level]||LEVELS.mid;
-  const r=await search(fen,go,1,skill);
+  const B=theBot(),legal=expChess.moves({verbose:true});
+  let r;
+  if(Math.random()<B.rnd){
+    await new Promise(ok=>setTimeout(ok,450));
+    const x=legal[Math.random()*legal.length|0];r={cp:expEval,best:x.from+x.to+(x.promotion||'')};
+  }else r=await search(fen,B.go,1,B.skill);
   if(bot!==game||expChess.fen()!==fen||!r.best)return;
   game.thinking=false;expEval=r.cp;
   expMove=expChess.move({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]});
-  sound(expMove);render();
+  game.say=botSays(expMove,false)||game.say;sound(expMove);render();
   const pre=game.pre;game.pre=game.from=null;showPre();
   if(pre)setTimeout(()=>{if(bot===game&&!tryMove(pre[0],pre[1],'q'))moveSound({illegal:true})},animMs()+60);
 }
@@ -639,6 +670,7 @@ function tryMove(from,to,promo){
   if(!x)return false;
   if(puzzle)return puzzleMove(x);
   if(bot){stop();expMove=expChess.move({from,to,promotion:promo||'q'}); // tambah ke riwayat game
+    bot.say=botSays(expMove,true);
     clearSel();hush();moveSound(x,landing());render();botReply();return true}
   stop();stopLine();
   const m={...x,before,after:c.fen()};
@@ -800,9 +832,9 @@ function players(){
   new Chess(fenAt(cur)).board().flat().forEach(p=>p&&(count[p.color]+=V[p.type]/100));
   [['pTop',flipped?'w':'b'],['pBot',flipped?'b':'w']].forEach(([id,c])=>{
     const got=moves.slice(0,bot||puzzle?0:cur).filter(m=>m.color===c&&m.captured).map(m=>m.captured).sort((a,b)=>V[a]-V[b]);
-    const diff=Math.round(count[c]-count[c==='w'?'b':'w']),n=bot?{username:c===bot.side?'Kamu':'Komputer VTC'}:puzzle?{username:c==='w'?'Putih':'Hitam'}:names[c];
+    const diff=Math.round(count[c]-count[c==='w'?'b':'w']),n=bot?{username:c===bot.side?'Kamu':theBot().name}:puzzle?{username:c==='w'?'Putih':'Hitam'}:names[c];
     const clk=clockOf(c),turn=new Chess(fenAt(cur)).turn()===c;
-    $(id).innerHTML=`<div class="av">${bot||puzzle?(c==='w'?'♙':'♟'):face(c)}</div><div>${esc(n.username)} <small>${n.rating?'('+esc(n.rating)+')':''}</small><div class="cap">${got.map(p=>G[p]).join('')}${diff>0?`<b>+${diff}</b>`:''}</div></div>${clk!=null&&!expMode?`<div class="clock ${c} ${turn?'turn':''}">${showClock(clk)}</div>`:''}`;
+    $(id).innerHTML=`<div class="av">${bot&&c!==bot.side?theBot().face:bot||puzzle?(c==='w'?'♙':'♟'):face(c)}</div><div>${esc(n.username)} <small>${n.rating?'('+esc(n.rating)+')':''}</small><div class="cap">${got.map(p=>G[p]).join('')}${diff>0?`<b>+${diff}</b>`:''}</div></div>${clk!=null&&!expMode?`<div class="clock ${c} ${turn?'turn':''}">${showClock(clk)}</div>`:''}`;
   });
 }
 
@@ -1299,8 +1331,8 @@ function coach(){
   if(bot){
     const over=expChess.game_over(),mine=expChess.turn()===bot.side;
     $('pill').textContent='';$('chip').textContent='';$('hint').textContent='';
-    $('title').textContent=T('🤖 Lawan komputer','🤖 Vs computer');
-    $('text').textContent=over?(expChess.in_checkmate()?(mine?T('Skakmat, komputer menang. Coba lagi yuk!','Checkmate, the computer wins.'):T('Skakmat! Kamu menang. Keren!','Checkmate! You win.')):T('Remis!','Draw!')):mine?T('Giliranmu. Gerakkan bidak di papan.','Your move.'):T('Komputer sedang berpikir...','The computer is thinking...');
+    $('title').textContent=`${theBot().face} ${theBot().name}`;
+    $('text').textContent=over?(expChess.in_checkmate()?(mine?T('Skakmat, komputer menang. Coba lagi yuk!','Checkmate, the computer wins.'):T('Skakmat! Kamu menang. Keren!','Checkmate! You win.')):T('Remis!','Draw!')):bot.say||(mine?T('Giliranmu. Gerakkan bidak di papan.','Your move.'):T(`${theBot().name} sedang berpikir...`,`${theBot().name} is thinking...`));
   }
   $('undo').style.display=bot&&!bot.over&&expChess.history().length>(expChess.turn()===bot.side?1:0)?'':'none';
   $('resign').style.display=bot&&!bot.over&&!expChess.game_over()?'':'none';
@@ -1350,7 +1382,7 @@ function endBot(resigned){
   bot.over=true;
   const mine=bot.side,mate=expChess.in_checkmate(),won=!resigned&&mate&&expChess.turn()!==mine,draw=!resigned&&!mate;
   expChess.header('Result',draw?'1/2-1/2':(won===(mine==='w'))?'1-0':'0-1');
-  $('endTitle').textContent=won?T('🏆 Kamu menang!','🏆 You won!'):draw?T('🤝 Remis','🤝 Draw'):T('Komputer menang','The computer wins');
+  $('endTitle').textContent=won?T('🏆 Kamu menang!','🏆 You won!'):draw?T('🤝 Remis','🤝 Draw'):T(`${theBot().name} menang`,`${theBot().name} wins`);
   $('endText').textContent=resigned?T('Kamu menyerah. Coba lagi yuk.','You resigned.'):mate?T('Selesai dengan skakmat.','By checkmate.'):T('Tidak ada yang bisa menang.','Game drawn.');
   $('endReview').disabled=!expChess.history().length;
   $('end').classList.add('show');
@@ -1364,7 +1396,7 @@ $('endAgain').onclick=()=>{
   if(expChess.turn()!==side)botReply();
 };
 $('endReview').onclick=()=>{
-  const side=bot.side,me={username:'Kamu'},cpu={username:'Komputer VTC'};
+  const side=bot.side,me={username:'Kamu'},cpu={username:theBot().name};
   const g={pgn:expChess.pgn(),white:side==='w'?me:cpu,black:side==='b'?me:cpu};
   $('end').classList.remove('show');
   if(load(g,'')){flipped=side==='b';buildBoard();render();$('main').click()}
@@ -1401,6 +1433,7 @@ function startMistake(){
 }
 function showLocal(){
   const n=readList('vtc_miss').length,hist=readList('vtc_hist');
+  $('botNow').textContent=`${theBot().face} ${theBot().name} · ${'★'.repeat(theBot().stars)}`;
   $('visBest').textContent=cfg.vision?`Rekor: ${cfg.vision} petak / 30 detik`:'Hafalkan nama petak, 30 detik';
   $('streak').textContent=streakNow()?`🔥 ${streakNow()} hari`:'🔥 Mulai streak hari ini';
   $('missCount').textContent=n?`${n} posisi dari game kamu`:'Muncul setelah kamu review game';
@@ -1564,7 +1597,6 @@ $('vs').onclick=()=>startBot();
 $('anim').onchange=()=>{cfg.anim=$('anim').value;saveCfg();applyAnim()};
 document.addEventListener('pointerdown',()=>{try{bus()}catch(e){}},{once:true});
 $('buzz').onchange=()=>{cfg.buzz=$('buzz').checked;saveCfg()};
-$('level').onchange=()=>{cfg.level=$('level').value;saveCfg()};
 $('lab').onclick=()=>{linesOn=!linesOn;$('lab').classList.toggle('on',linesOn);linesFen='';showLines();decorate()};
 function exportPgn(){
   const NAG={brilliant:'!!',great:'!',inaccuracy:'?!',mistake:'?',miss:'?',blunder:'??'};
@@ -1737,7 +1769,7 @@ function applyTheme(){
 }
 $('theme').onchange=()=>{cfg.theme=$('theme').value;saveCfg();applyTheme()};
 const applyAnim=()=>board.style.setProperty('--anim',animMs()+'ms');
-function syncCfg(){$('buzz').checked=cfg.buzz!==false;$('anim').value=cfg.anim||'normal';applyAnim();$('level').value=LEVELS[cfg.level]?cfg.level:'mid';$('lang').value=cfg.lang;$('piece').checked=cfg.piece;$('vol').value=cfg.vol;$('volOut').textContent=Math.round(cfg.vol*100)+'%'}
+function syncCfg(){$('buzz').checked=cfg.buzz!==false;$('anim').value=cfg.anim||'normal';applyAnim();$('lang').value=cfg.lang;$('piece').checked=cfg.piece;$('vol').value=cfg.vol;$('volOut').textContent=Math.round(cfg.vol*100)+'%'}
 $('gear').onclick=()=>{stop();$('settings').classList.add('show')};
 $('closeSettings').onclick=()=>{$('settings').classList.remove('show')};
 $('lang').onchange=()=>{cfg.lang=$('lang').value;saveCfg();hush();coach()};
@@ -1872,13 +1904,13 @@ $('home').addEventListener('click',async e=>{
   const t=e.target.closest('[data-go],[data-play]');if(!t)return;
   const side=t.dataset.play,go_=t.dataset.go;
   if(side){
-    hideHome();drill=null;leaveExplore();flipped=side==='b';buildBoard();startBot(START);
+    $('bots').classList.remove('show');hideHome();drill=null;leaveExplore();flipped=side==='b';buildBoard();startBot(START);
     if(side==='b'){bot.side='b';render();botReply()} // komputer (putih) jalan duluan
   }else if(go_==='puzzle'){
     $('homeErr').textContent='Mengambil puzzle...';await startPuzzle(false);
     if(puzzle)hideHome();else $('homeErr').textContent=$('status').textContent;
   }else if(go_==='play'){
-    $('homeErr').textContent='Pilih warna di kartu Lawan Komputer.';document.querySelector('.pickc').scrollIntoView({block:'center',behavior:'smooth'});
+    showBots();
   }else if(go_==='vision'){
     visDraw();$('visTarget').textContent='?';$('visScore').textContent=0;$('visTime').textContent=30;$('vision').classList.add('show');
   }else if(go_==='miss'){
@@ -1887,8 +1919,42 @@ $('home').addEventListener('click',async e=>{
   else if(go_==='board'){hideHome();if(!moves.length&&!linesOn)$('lab').click()}
 });
 $('homeBtn').onclick=showHome;
+function showBots(){
+  $('botList').innerHTML=BOTS.map(b=>`<button class="botc${b===theBot()?' on':''}" data-bot="${b.id}"><i>${b.face}</i><span>${b.name}<small>${b.info}</small></span><em>${'★'.repeat(b.stars)}</em></button>`).join('');
+  $('bots').classList.add('show');
+}
+$('botList').onclick=e=>{const b=e.target.closest('[data-bot]');if(b){cfg.bot=b.dataset.bot;saveCfg();showBots();showLocal()}};
+$('botsClose').onclick=()=>$('bots').classList.remove('show');
+$('bots').addEventListener('click',e=>{ // tombol warna di jendela pilih bot
+  const t=e.target.closest('[data-play]');if(!t)return;
+  const side=t.dataset.play;
+  $('bots').classList.remove('show');hideHome();drill=null;leaveExplore();flipped=side==='b';buildBoard();startBot(START);
+  if(side==='b'){bot.side='b';render();botReply()}
+});
 
 if(!openShared()){openLast();showHome()}
+/* ---------- Pasang sebagai aplikasi + mode offline ---------- */
+const VERSION='2.0';$('ver').textContent=VERSION;
+if(location.protocol==='https:'||location.hostname==='localhost'){
+  const icon=size=>{
+    const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');
+    x.fillStyle='#81b64c';x.fillRect(0,0,size,size);x.fillStyle='#fff';x.font=`${size*.68}px serif`;
+    x.textAlign='center';x.textBaseline='middle';x.fillText('♞',size/2,size*.53);return c.toDataURL('image/png');
+  };
+  const here=location.href.split(/[?#]/)[0],small=icon(192);
+  const manifest={name:'Vyntra Chess',short_name:'Vyntra',start_url:here,scope:new URL('./',here).href,display:'standalone',
+    background_color:'#302e2b',theme_color:'#21201d',
+    icons:[{src:small,sizes:'192x192',type:'image/png'},{src:icon(512),sizes:'512x512',type:'image/png'}]};
+  const link=(rel,href)=>{const l=document.createElement('link');l.rel=rel;l.href=href;document.head.append(l)};
+  link('manifest','data:application/manifest+json,'+encodeURIComponent(JSON.stringify(manifest)));
+  link('apple-touch-icon',small);link('icon',small);
+  // sw.js harus diunggah di folder yang sama; kalau tidak ada, aplikasi tetap jalan seperti biasa
+  navigator.serviceWorker?.register('sw.js').catch(()=>{});
+}
+let installEvent=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;$('install').style.display='block'});
+window.addEventListener('appinstalled',()=>$('install').style.display='none');
+$('install').onclick=async()=>{if(!installEvent)return;installEvent.prompt();await installEvent.userChoice;installEvent=null;$('install').style.display='none'};
 initEngine();
 </script>
 </body>
