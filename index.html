@@ -318,6 +318,9 @@ header a[title="Support VTC"]{display:none}
 .botc.on{border-color:#81b64c}.botc i{font-style:normal;font-size:30px}.botc span{flex:1;font-weight:800}.botc small{display:block;font-weight:400;color:#b5b3ae}.botc em{font-style:normal;color:#f3d979;font-size:12px}
 #install{width:100%;margin-top:12px;padding:12px;font-weight:800;background:#4a7fb5;color:#fff}
 .ver{margin-top:18px;text-align:center;font-size:11px;color:#777}
+.op{display:flex;gap:5px;align-items:center;padding:7px 0;border-bottom:1px solid #3c3a37}
+.op span{flex:1;min-width:0;font-weight:700;font-size:13px}.op small{display:block;font-weight:400;color:#a5a39e}
+.op button{padding:7px 9px;font-size:12px;font-weight:700}
 </style>
 </head>
 <body>
@@ -398,6 +401,7 @@ header a[title="Support VTC"]{display:none}
       <button class="tile" data-go="play"><i>🤖</i><b>Lawan Bot</b><small id="botNow"></small></button>
       <button class="tile" data-go="board" id="resume"></button>
       <button class="tile" data-go="vision"><i>👁️</i><b>Vision</b><small id="visBest"></small></button>
+      <button class="tile" data-go="openings"><i>📖</i><b>Pembukaan</b><small>Lihat dan hafalkan langkah teori</small></button>
       <button class="tile" data-go="miss"><i>🎯</i><b>Latih Kesalahan</b><small id="missCount"></small></button>
     </div>
     <button id="install" style="display:none">📲 Pasang Vyntra di layar utama</button>
@@ -420,6 +424,12 @@ header a[title="Support VTC"]{display:none}
   <button class="x" id="botsClose">×</button><h3>Pilih lawan</h3>
   <div id="botList"></div>
   <div class="two"><button class="go" data-play="w">♔ Main Putih</button><button class="go" data-play="b" style="background:#1d1c1a">♚ Main Hitam</button></div>
+</div></div>
+
+<div class="ov" id="openings"><div class="card">
+  <button class="x" id="opClose">×</button><h3>📖 Pembukaan</h3>
+  <input id="opFind" placeholder="Cari, mis. Sisilia" autocomplete="off" style="width:100%;margin:12px 0 4px">
+  <div id="opList"></div>
 </div></div>
 
 <div class="ov" id="search"><div class="card">
@@ -533,7 +543,7 @@ const G={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 let moves=[],cur=0,flipped=false,done=false,busy=false,gen=0,voiceOn=false,timer=null,evals=[0],acc=null;
 let names={w:{username:'Putih'},b:{username:'Hitam'}};
 const START=new Chess().fen();
-let fast=true,expMode=false,expChess=null,expMove=null,expEval=0,sel=null,drag=null,said='',retry=null,reveal=false,lineText='',lineTimer=null,shown=-1,why=-1,result='',drill=null,marks=new Set(),markFrom=null,avatars={},timeControl='',bot=null,puzzle=null;
+let fast=true,expMode=false,expChess=null,expMove=null,expEval=0,sel=null,drag=null,said='',retry=null,reveal=false,lineText='',lineTimer=null,shown=-1,why=-1,result='',drill=null,marks=new Set(),markFrom=null,avatars={},timeControl='',bot=null,puzzle=null,study='';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const fenAt=n=>expMode?expChess.fen():n?moves[n-1].after:(moves[0]?moves[0].before:START);
 const xy=sq=>{let x=sq.charCodeAt(0)-97,y=8-sq[1];return flipped?[7-x,7-y]:[x,y]};
@@ -1272,8 +1282,10 @@ function coach(){
   $('chip').textContent=t||(!m&&done)?fmt(expMode?expEval:evals[cur]):'';
   const text=t?(cfg.lang==='en'?commentEn(m):comment(m,m.adv,m.risk))
     :expMode?T('Sebentar, aku cek dulu langkah percobaanmu...','Hold on, checking your move...')
+    :m&&study?T(`${m.san}: bagian dari ${study}.`,`${m.san} is part of ${study}.`)
     :m?(busy?T('Langkah ini masih dianalisis. Sebentar ya.','Still analysing this move.'):T('Tekan tombol hijau untuk menilai langkah ini.','Press the green button to rate this move.'))
     :done?(moves.some(isKey)?T(`Ada ${moves.filter(isKey).length} momen penting di game ini. Yuk kita bedah!`,`There are ${moves.filter(isKey).length} key moments. Let us review.`):T('Game yang rapi. Yuk kita lihat langkah demi langkah.','A tidy game. Let us walk through it.'))
+    :study?T(`Kita pelajari ${study}. Tekan Next untuk lihat langkahnya.`,`Let us study ${study}. Press Next.`)
     :moves.length?T('Game siap. Tekan Analisis Game ya!','Game loaded. Press the analyse button.')
     :T('Tekan Pilih buat muat game, atau langsung geser bidak!','Load a game, or just move a piece.');
   $('text').textContent=text;
@@ -1344,7 +1356,7 @@ function coach(){
     const side=puzzle.side==='w'?T('Putih','White'):T('Hitam','Black');
     $('pill').textContent='';$('chip').textContent='';$('hint').textContent=cfg.solved?T(`Terpecahkan tanpa bantuan: ${cfg.solved}`,`Solved unaided: ${cfg.solved}`):'';
     $('title').textContent='🧩 '+puzzle.title;
-    $('text').textContent=solved?T('Puzzle selesai! Keren.','Puzzle solved! Nice.'):puzzle.note||T(`${side} jalan. Cari langkah terbaik!`,`${side} to move. Find the best move!`);
+    $('text').textContent=solved?(puzzle.book?T('Hafal! Variasinya selesai.','Line complete!'):T('Puzzle selesai! Keren.','Puzzle solved! Nice.')):puzzle.note||(puzzle.book?T(`Kamu ${side}. Mainkan langkah teorinya.`,`You are ${side}. Play the book move.`):T(`${side} jalan. Cari langkah terbaik!`,`${side} to move. Find the best move!`));
     $('vs').style.display='none';
     if(solved)mood({tag:'mate'});
   }
@@ -1491,6 +1503,28 @@ $('visBoard').onpointerdown=e=>{
 $('visStart').onclick=visBegin;
 $('visSide').onclick=()=>{vis.side=vis.side==='w'?'b':'w';$('visSide').textContent=vis.side==='w'?'♔ Sisi Putih':'♚ Sisi Hitam';visStop();visDraw()};
 $('visClose').onclick=()=>{visStop();$('vision').classList.remove('show')};
+/* ---------- Pembukaan: lihat atau hafalkan ---------- */
+const openingLines=()=>OPENINGS.split('\n').map(l=>{const[name,seq]=l.split('|');return{name,san:seq.split(' ')}}).filter(o=>o.san.length>=3);
+function listOpenings(){
+  const q=$('opFind').value.trim().toLowerCase();
+  $('opList').innerHTML=openingLines().map((o,i)=>o.name.toLowerCase().includes(q)?`<div class="op"><span>${esc(o.name)}<small>${o.san.slice(0,6).join(' ')}${o.san.length>6?' …':''}</small></span>
+    <button data-op="${i}" data-mode="see">▶ Lihat</button><button data-op="${i}" data-mode="w" title="Hafalkan sebagai Putih">♔</button><button data-op="${i}" data-mode="b" title="Hafalkan sebagai Hitam">♚</button></div>`:'').join('')||'<p>Tidak ketemu.</p>';
+}
+$('opFind').oninput=listOpenings;
+$('opClose').onclick=()=>$('openings').classList.remove('show');
+$('opList').onclick=e=>{
+  const b=e.target.closest('[data-op]');if(!b)return;
+  const o=openingLines()[b.dataset.op],mode=b.dataset.mode;
+  $('openings').classList.remove('show');hideHome();
+  if(mode==='see'){
+    flipped=false;
+    load({pgn:o.san.map((m,i)=>(i%2?'':i/2+1+'. ')+m).join(' '),white:{username:'Putih'},black:{username:'Hitam'},study:o.name},'');
+    $('main').textContent='Next →';$('status').textContent=o.name;return;
+  }
+  openPuzzle(START,o.san,o.name);puzzle.book=true;
+  flipped=mode==='b';buildBoard();puzzle.side=mode;
+  if(mode==='b'){puzzle.wait=true;render();puzzleReply(puzzle)}else render();
+};
 async function startPuzzle(random){
   const btn=$('puz');btn.disabled=true;$('status').textContent='Mengambil puzzle...';
   try{
@@ -1682,7 +1716,7 @@ function load(g,user){
   const c=new Chess();
   if(!c.load_pgn(g.pgn,{sloppy:true}))return false;
   const h=c.history({verbose:true}),header=c.header(),r=header.FEN?new Chess(header.FEN):new Chess();
-  stop();gen++;drill=null;setRun(false);leaveExplore();$('bar').style.width='0';done=false;acc=null;cur=0;
+  stop();gen++;drill=null;study=g.study||'';setRun(false);leaveExplore();$('bar').style.width='0';done=false;acc=null;cur=0;
   moves=h.map(x=>{const before=r.fen(),m=r.move(x);return{...m,before,after:r.fen()}});
   evals=[0,...moves.map(x=>material(new Chess(x.after)))];names={w:g.white,b:g.black};
   flipped=(g.black.username||'').toLowerCase()===user;
@@ -1698,7 +1732,7 @@ function load(g,user){
       if(!timeControl.includes('/')&&before)m.spent=Math.max(0,before-m.clk+(inc||0));
     });
   }
-  try{
+  if(!g.study)try{
     const pick=p=>({username:p.username,rating:p.rating});
     localStorage.setItem('vtc_last',JSON.stringify({user,g:{pgn:g.pgn,white:pick(g.white),black:pick(g.black)}}));
   }catch(e){}
@@ -1751,7 +1785,7 @@ function closeDonate(){seen=true;try{sessionStorage.setItem('vtc_donate_seen','1
 $('main').onclick=()=>{
   if(drill)nextDrill();
   else if(!moves.length)$('search').classList.add('show');
-  else if(done||busy)nav(cur+1);
+  else if(done||busy||study)nav(cur<moves.length?cur+1:0);
   else if(seen)analyze();
   else $('donate').classList.add('show');
 };
@@ -1911,6 +1945,8 @@ $('home').addEventListener('click',async e=>{
     if(puzzle)hideHome();else $('homeErr').textContent=$('status').textContent;
   }else if(go_==='play'){
     showBots();
+  }else if(go_==='openings'){
+    $('opFind').value='';listOpenings();$('openings').classList.add('show');
   }else if(go_==='vision'){
     visDraw();$('visTarget').textContent='?';$('visScore').textContent=0;$('visTime').textContent=30;$('vision').classList.add('show');
   }else if(go_==='miss'){
@@ -1934,7 +1970,7 @@ $('bots').addEventListener('click',e=>{ // tombol warna di jendela pilih bot
 
 if(!openShared()){openLast();showHome()}
 /* ---------- Pasang sebagai aplikasi + mode offline ---------- */
-const VERSION='2.0';$('ver').textContent=VERSION;
+const VERSION='2.1';$('ver').textContent=VERSION;
 if(location.protocol==='https:'||location.hostname==='localhost'){
   const icon=size=>{
     const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');
