@@ -352,6 +352,12 @@ nav button,.tools button,header button{border-radius:8px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:860px){.bubble #hint{display:none}.bubble{height:104px}#text{font-size:12.5px;line-height:1.35;max-height:2.7em;overflow:auto}.bubble .tools{margin-top:2px}.bubble .tools button{margin-top:2px;padding:2px 8px}}
 @media(max-width:860px) and (min-height:681px){.shell{--s:min(calc(100cqw - 9px),600px,max(300px,calc(100dvh - 372px)))}}
+.pc{transition-duration:var(--anim,125ms);transition-timing-function:cubic-bezier(.25,.1,.35,1)}
+.badge span{animation-delay:60ms;animation-duration:.22s}
+.trail,.ring{position:absolute;pointer-events:none;z-index:1}
+.trail{height:8%;transform-origin:left center;border-radius:99px;background:linear-gradient(90deg,#fff0,#fff7);animation:gone .32s ease-out forwards}
+.ring{width:12.5%;height:12.5%;border-radius:50%;animation:ring .36s ease-out forwards}
+@keyframes gone{to{opacity:0}}@keyframes ring{from{transform:scale(.35);opacity:.65}to{transform:scale(1.35);opacity:0}}
 </style>
 </head>
 <body>
@@ -773,18 +779,28 @@ $('backExp').onclick=()=>{if(retry)return nav(retry.n);leaveExplore();render()};
 function startRetry(n){go(n-1,false);retry={n,m:moves[n-1]};render()}
 $('retry').onclick=()=>{stop();startRetry(retry?retry.n:cur)};
 $('reveal').onclick=()=>{reveal=true;decorate();coach()};
-const animMs=()=>({slow:300,normal:200,fast:120})[cfg.anim]||200;
+const animMs=()=>({slow:220,normal:125,fast:90})[cfg.anim]||125;
 let dropped=false; // true saat langkah berasal dari seret: bidak tidak perlu meluncur lagi
 const pieceUrl=k=>`url(https://chessboardjs.com/img/chesspieces/wikipedia/${k}.png)`;
 ['w','b'].forEach(c=>[...'PNBRQK'].forEach(t=>{new Image().src=`https://chessboardjs.com/img/chesspieces/wikipedia/${c+t}.png`}));
 const place=(el,sq)=>{const[x,y]=xy(sq);el.style.transform=`translate(${x*100}%,${y*100}%)`};
+// jejak tipis di belakang bidak + lingkaran di petak tujuan
+function streak(from,to){
+  const[a,b]=xy(from),[c,d]=xy(to),dx=c-a,dy=d-b,t=document.createElement('div'),ring=document.createElement('div');
+  t.className='trail';
+  t.style.cssText=`left:${(a+.5)*12.5}%;top:${(b+.5)*12.5-4}%;width:${Math.hypot(dx,dy)*12.5}%;transform:rotate(${Math.atan2(dy,dx)}rad)`;
+  const m=expMode?expMove:moves[cur-1],tag=m&&m.to===to&&L[m.tag];
+  ring.className='ring';ring.style.cssText=`left:${c*12.5}%;top:${d*12.5}%;background:${tag?tag[2]:'#fff'}`;
+  board.append(t,ring);setTimeout(()=>{t.remove();ring.remove()},380);
+}
 function drawPieces(){
   const ms=dropped?0:animMs(),want=[];
   new Chess(fenAt(cur)).board().forEach((row,r)=>row.forEach((p,f)=>p&&want.push({k:p.color+p.type.toUpperCase(),sq:'abcdefgh'[f]+(8-r)})));
   const free=new Set(pieces),next=[];
   const take=(w,el)=>{
     free.delete(el);next.push(el);w.ok=true;
-    const moved=el.sq&&el.sq!==w.sq;el.sq=w.sq;place(el,w.sq);
+    const from=el.sq,moved=from&&from!==w.sq;el.sq=w.sq;place(el,w.sq);
+    if(moved&&ms)streak(from,w.sq);
     if(moved){el.classList.add('moving');clearTimeout(el.timer);el.timer=setTimeout(()=>el.classList.remove('moving'),ms+30)}
   };
   want.forEach(w=>{const el=[...free].find(e=>e.k===w.k&&e.sq===w.sq);if(el)take(w,el)});
@@ -2096,7 +2112,7 @@ $('bots').addEventListener('click',e=>{ // tombol warna di jendela pilih bot
 
 if(!openShared()){openLast();showHome()}
 /* ---------- Pasang sebagai aplikasi + mode offline ---------- */
-const VERSION='2.3';$('ver').textContent=VERSION;
+const VERSION='2.4';$('ver').textContent=VERSION;
 if(location.protocol==='https:'||location.hostname==='localhost'){
   const icon=size=>{
     const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');
