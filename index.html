@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#21201d">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap">
 <title>Vyntra Chess (VTC) — Game Review</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -322,6 +323,35 @@ header a[title="Support VTC"]{display:none}
 .op span{flex:1;min-width:0;font-weight:700;font-size:13px}.op small{display:block;font-weight:400;color:#a5a39e}
 .op button{padding:7px 9px;font-size:12px;font-weight:700}
 .face .pc[data-c="b"]{rotate:180deg}.card label input[type=checkbox]{display:inline}
+/* ---------- Rasa hidup ala aplikasi catur ---------- */
+body,button,input,select,textarea{font-family:Nunito,"Segoe UI",system-ui,sans-serif}
+header button svg,header a svg{width:18px;height:18px}#mode,#pick{display:flex!important;align-items:center;gap:4px;grid-auto-flow:column}
+.side svg{width:22px;height:22px;flex:none}.side .on svg{color:#81b64c}
+.dot svg,.badge span svg{width:66%;height:66%}
+#strip svg{width:12px;height:12px;vertical-align:-1px}
+button{transition:transform .09s ease,filter .15s,background-color .15s,box-shadow .09s}
+button:not(#visBoard button):not(.promo button):active{transform:translateY(2px) scale(.97);filter:brightness(1.12)}
+#main,#best,.tile.hero{background-image:linear-gradient(#ffffff1f,#0000 55%)}
+#main{border-radius:10px;text-shadow:0 1px 1px #0005}#main:active{box-shadow:0 1px #5e8b34;transform:translateY(3px)}
+nav button,.tools button,header button{border-radius:8px}
+.pc{transition-timing-function:cubic-bezier(.33,0,.15,1)}
+#fill{transition:height .6s cubic-bezier(.3,1.25,.4,1)}
+.mv button{transition:background-color .18s,border-color .18s,transform .09s;border-radius:4px}
+.sq::after{transition:background .1s}
+.badge span{animation-name:badge;animation-duration:.28s;animation-timing-function:cubic-bezier(.2,1.6,.4,1)}
+@keyframes badge{from{transform:scale(0) rotate(-35deg)}}
+#arrow>*{animation-duration:.25s}
+.ov.show{animation:fadein .18s}.ov.show .card{animation:sheet .26s cubic-bezier(.2,.9,.3,1.1)}
+.home.show .page{animation:rise .28s ease-out}
+.sr{animation:rise .3s ease-out backwards}
+.sr:nth-child(n+4){animation-delay:.05s}.sr:nth-child(n+7){animation-delay:.1s}.sr:nth-child(n+10){animation-delay:.15s}.sr:nth-child(n+13){animation-delay:.2s}
+.tile{transition:transform .12s,filter .15s}
+@media(hover:hover){.tile:hover{transform:translateY(-3px);filter:brightness(1.08)}}
+@keyframes fadein{from{opacity:0}}@keyframes sheet{from{transform:translateY(40px) scale(.97);opacity:0}}@keyframes rise{from{transform:translateY(10px);opacity:0}}
+@media(max-width:860px){.ov{place-items:end center;padding:0}.ov .card{width:100%;border-radius:18px 18px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:860px){.bubble #hint{display:none}.bubble{height:104px}#text{font-size:12.5px;line-height:1.35;max-height:2.7em;overflow:auto}.bubble .tools{margin-top:2px}.bubble .tools button{margin-top:2px;padding:2px 8px}}
+@media(max-width:860px) and (min-height:681px){.shell{--s:min(calc(100cqw - 9px),600px,max(300px,calc(100dvh - 372px)))}}
 </style>
 </head>
 <body>
@@ -369,7 +399,7 @@ header a[title="Support VTC"]{display:none}
 <g class="confetti"><rect x="8" y="0" width="4" height="7" fill="#ff5c7a"/><rect x="24" y="0" width="4" height="7" fill="#ffd84a" style="animation-delay:.5s"/><rect x="50" y="0" width="4" height="7" fill="#4ad0ff" style="animation-delay:.8s"/><rect x="72" y="0" width="4" height="7" fill="#81e06c" style="animation-delay:.2s"/><rect x="88" y="0" width="4" height="7" fill="#fff" style="animation-delay:.65s"/></g>
 </svg></div><div class="bubble">
     <div class="head"><span class="dot" id="pill"></span><span id="title"></span><span id="chip"></span></div>
-    <div id="text"></div><div id="hint"></div><div id="vnote"></div><div class="tools"><button id="hintP" style="display:none">💡 Petunjuk</button><button id="solveP" style="display:none">👁 Solusi</button><button id="undo">↶ Batal langkah</button><button id="resign">🏳️ Menyerah</button><button id="why">💡 Jelaskan</button><button id="line">▶ Lihat lanjutan</button><button id="retry">↻ Coba lagi</button><button id="reveal">💡 Lihat jawaban</button><button id="backExp">↩ Kembali ke Game Asli</button></div>
+    <div id="text"></div><div id="hint"></div><div id="vnote"></div><div class="tools"><button id="hintP" style="display:none">💡 Petunjuk</button><button id="solveP" style="display:none">👁 Solusi</button><button id="undo">↶ Batal langkah</button><button id="resign">🏳️ Menyerah</button><button id="why">💡 Jelaskan</button><button id="line">▶ Lanjutan</button><button id="retry">↻ Coba lagi</button><button id="reveal">💡 Lihat jawaban</button><button id="backExp">↩ Kembali ke Game Asli</button></div>
   </div></div>
   <div class="act"><div class="row2"><button id="best" style="display:none">★ Terbaik</button><button id="main">Analisis Game</button></div><div id="prog"><div class="track"><div id="bar"></div></div><button id="stopAn">Stop Analisis</button></div><div id="status">Belum ada game dimuat. Bidak bisa langsung digeser.</div></div>
   <div class="extra"><button id="key">⭐ Momen penting berikutnya</button><button id="vs">🤖 Mainkan posisi ini lawan komputer</button><button id="puz">🧩 Puzzle harian</button></div>
@@ -548,6 +578,38 @@ function book(){
   return bookMap;
 }
 const openingAt=n=>moves.slice(0,n).reduce((name,m)=>book().get(posKey(m.after))||name,'');
+const svg=(d,extra='')=>`<svg viewBox="0 0 24 24" fill="currentColor" ${extra}>${d}</svg>`;
+const line=d=>svg(d,'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="fill:none"');
+L.best[1]=svg('<path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9z"/>');
+L.excellent[1]=svg('<path d="M3 10h4v11H3zM9 21V10l4-8c2 0 3 1.5 2.5 3.500L14.700 9H20c1.3 0 2.2 1.2 1.9 2.500l-2 8c-.3 1-1 1.500-2 1.500z"/>');
+L.good[1]=line('<path d="M5 12.500l4.500 4.500L19 7.500" stroke-width="3.800"/>');
+L.book[1]=svg('<path d="M2 5c4-2 7-1 9 1v14c-2-2-5-2.500-9-1zM22 5c-4-2-7-1-9 1v14c2-2 5-2.500 9-1z"/>');
+L.miss[1]=line('<path d="M7 7l10 10M17 7L7 17" stroke-width="3.800"/>');
+const ICON={
+  homeBtn:line('<path d="M3 11l9-7 9 7M6 10v10h12V10"/>'),
+  pick:line('<circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/>'),
+  flip:line('<path d="M7 20V4M3 8l4-4 4 4M17 4v16M13 16l4 4 4-4"/>'),
+  lab:line('<path d="M9 3h6M10 3v6L5 19c-.5 1 0 2 1 2h12c1 0 1.500-1 1-2L14 9V3M7.500 15h9"/>'),
+  voiceOn:line('<path d="M4 9h4l5-4v14l-5-4H4zM17 8.500a5 5 0 010 7M19.500 6a9 9 0 010 12"/>'),
+  voiceOff:line('<path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6"/>'),
+  gear:line('<circle cx="12" cy="12" r="3.200"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'),
+  fast:svg('<path d="M13 2L4 14h7l-1 8 10-13h-7z"/>'),
+  deep:line('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>'),
+  home:line('<path d="M3 11l9-7 9 7M6 10v10h12V10"/>'),
+  puzzle:svg('<path d="M10 3a2.500 2.500 0 015 0v2h4v4h-2a2.500 2.500 0 000 5h2v6h-6v-2a2.500 2.500 0 00-5 0v2H4v-6h2a2.500 2.500 0 000-5H4V5h6z"/>'),
+  play:line('<rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M9 13v1M15 13v1"/>'),
+  review:svg('<path d="M12 2.500l2.9 6 6.600.9-4.800 4.600 1.200 6.500-5.900-3.200-5.900 3.200 1.200-6.500L2.500 9.400l6.600-.9z"/>'),
+  support:line('<path d="M4 9h13v6a5 5 0 01-5 5H9a5 5 0 01-5-5zM17 11h1.500a2.500 2.500 0 010 5H17M8 3v2M12 3v2"/>')
+};
+const setMode=()=>$('mode').innerHTML=(fast?ICON.fast+' Cepat':ICON.deep+' Akurat');
+const setVoice=()=>$('voice').innerHTML=voiceOn?ICON.voiceOn:ICON.voiceOff;
+function applyIcons(){
+  ['homeBtn','flip','lab','gear'].forEach(id=>$(id).innerHTML=ICON[id]);
+  $('pick').innerHTML=ICON.pick+' Pilih';document.querySelector('header a').innerHTML=ICON.support;
+  document.querySelectorAll('.side [data-go]').forEach(b=>b.innerHTML=ICON[b.dataset.go]+`<span>${b.textContent.replace(/[^A-Za-z ]/g,'').trim()}</span>`);
+  document.querySelector('.side a').innerHTML=ICON.support+'<span>Support</span>';
+  setVoice();setMode();
+}
 const G={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 let moves=[],cur=0,flipped=false,done=false,busy=false,gen=0,voiceOn=false,timer=null,evals=[0],acc=null;
 let names={w:{username:'Putih'},b:{username:'Hitam'}};
@@ -917,7 +979,7 @@ function moveSound(m,delay=0){
     if(name==='end')[659,523,392].forEach((f,i)=>ping(f,.1+i*.13,.38,.14));
   }catch(e){}
 }
-const landing=()=>dropped?0:animMs()*.00055;
+const landing=()=>dropped?0:.02; // bunyi langsung terdengar saat ditekan
 function sound(m){moveSound(m,landing());playReaction(m)}
 function setTalk(on){talking=on;$('cat').classList.toggle('talk',on);if(!on)clearTimeout(talkTimer)}
 function hush(){soundToken++;clearTimeout(talkTimer);if(clip){const old=clip;clip=null;old.onended=old.onerror=old.onplay=null;try{old.pause();old.currentTime=0}catch(e){}}activeSfx.forEach(n=>{try{n.stop()}catch(e){}});activeSfx=[];setTalk(false)}
@@ -1229,6 +1291,14 @@ function nextDrill(){
 }
 const isStart=()=>done&&cur===0&&!expMode;
 let listHtml='',stripHtml='';
+function countUp(box){
+  box.querySelectorAll('.accw,.accb').forEach(el=>{
+    const end=parseFloat(el.textContent);if(isNaN(end))return;
+    const t0=performance.now(),step=t=>{const k=Math.min(1,(t-t0)/700);el.textContent=(end*(1-(1-k)**3)).toFixed(1);if(k<1)requestAnimationFrame(step)};
+    requestAnimationFrame(step);
+  });
+}
+
 function strip(){ // deretan langkah mendatar di atas papan (HP)
   const box=$('strip');
   const h=moves.map((m,i)=>{
@@ -1276,17 +1346,17 @@ function list(follow=true){
     h+='</div>';
   }
   if(!isStart()&&['1-0','0-1','1/2-1/2'].includes(result))h+=`<div class="final">${result.replaceAll('1/2','½')}</div>`;
-  if(h!==listHtml){listHtml=h;const top=box.scrollTop;box.innerHTML=h;box.scrollTop=top}
+  if(h!==listHtml){listHtml=h;const top=box.scrollTop;box.innerHTML=h;box.scrollTop=top;if(isStart())countUp(box)}
   box.querySelector('.on')?.classList.remove('on');
   if(!expMode&&cur)box.querySelector(`[data-n="${cur}"]`)?.classList.add('on');
   if(!follow)return;
   const on=box.querySelector('.on');
   if(!on)box.scrollTop=0;
-  else if(on.offsetTop<box.scrollTop||on.offsetTop>box.scrollTop+box.clientHeight-30)box.scrollTop=on.offsetTop-box.clientHeight/2;
+  else if(on.offsetTop<box.scrollTop+30||on.offsetTop>box.scrollTop+box.clientHeight-60)box.scrollTo({top:on.offsetTop-box.clientHeight/2,behavior:'smooth'});
 }
 function coach(){
   const m=expMode?expMove:moves[cur-1],t=m&&L[m.tag];
-  $('pill').textContent=t?t[1]:'';$('pill').style.background=t?t[2]:'';
+  $('pill').innerHTML=t?t[1]:'';$('pill').style.background=t?t[2]:'';
   const SAY={brilliant:'brilian',great:'langkah hebat',book:'langkah buku',best:'langkah terbaik',excellent:'sangat bagus',good:'bagus',inaccuracy:'kurang pas',mistake:'sebuah mistake',miss:'peluang terlewat',blunder:'blunder',mate:'skakmat'};
   $('title').textContent=(expMode?'Coba: ':'')+(t?`${m.piece&&m.piece!=='p'?G[m.piece]+' ':''}${m.san} ${m.tag==='mate'?'itu':'adalah'} ${SAY[m.tag]}`:m?m.san:'Coach VTC');
   $('chip').textContent=t||(!m&&done)?fmt(expMode?expEval:evals[cur]):'';
@@ -1846,9 +1916,9 @@ $('main').onclick=()=>{
 $('closeDonate').onclick=$('free').onclick=closeDonate;
 $('pick').onclick=()=>$('search').classList.add('show');
 $('closeSearch').onclick=()=>$('search').classList.remove('show');
-$('mode').onclick=()=>{fast=!fast;cfg.fast=fast;saveCfg();$('mode').textContent=fast?'⚡ Cepat':'🎯 Akurat'};
+$('mode').onclick=()=>{fast=!fast;cfg.fast=fast;saveCfg();setMode()};
 $('flip').onclick=()=>{flipped=!flipped;buildBoard();render()};
-$('voice').onclick=()=>{voiceOn=!voiceOn;cfg.on=voiceOn;saveCfg();$('voice').textContent=voiceOn?'🔊':'🔇';if(!voiceOn)hush();else playReaction(moves[cur-1]||{tag:'good'})};
+$('voice').onclick=()=>{voiceOn=!voiceOn;cfg.on=voiceOn;saveCfg();setVoice();if(!voiceOn)hush();else playReaction(moves[cur-1]||{tag:'good'})};
 const THEMES={wood:['#d8b98d','#a97b50'],green:['#eeeed2','#769656'],blue:['#dee3e6','#8ca2ad']};
 function applyTheme(){
   const[l,d]=THEMES[cfg.theme]||THEMES.wood;
@@ -1926,7 +1996,7 @@ bubble.addEventListener('pointerup',e=>{
   if(Math.abs(dx)>50&&Math.abs(dx)>2*Math.abs(dy))nav(cur+(dx<0?1:-1));
 });
 voiceOn=!!cfg.on;fast=cfg.fast!==false;
-$('voice').textContent=voiceOn?'🔊':'🔇';$('mode').textContent=fast?'⚡ Cepat':'🎯 Akurat';
+applyIcons();
 syncCfg();buildBoard();applyTheme();render();$('user').value=cfg.user||'';
 /* ---------- Beranda ---------- */
 function hideHome(){$('home').classList.remove('show')}
@@ -2026,7 +2096,7 @@ $('bots').addEventListener('click',e=>{ // tombol warna di jendela pilih bot
 
 if(!openShared()){openLast();showHome()}
 /* ---------- Pasang sebagai aplikasi + mode offline ---------- */
-const VERSION='2.2';$('ver').textContent=VERSION;
+const VERSION='2.3';$('ver').textContent=VERSION;
 if(location.protocol==='https:'||location.hostname==='localhost'){
   const icon=size=>{
     const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');
