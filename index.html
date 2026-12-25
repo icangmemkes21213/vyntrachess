@@ -321,6 +321,7 @@ header a[title="Support VTC"]{display:none}
 .op{display:flex;gap:5px;align-items:center;padding:7px 0;border-bottom:1px solid #3c3a37}
 .op span{flex:1;min-width:0;font-weight:700;font-size:13px}.op small{display:block;font-weight:400;color:#a5a39e}
 .op button{padding:7px 9px;font-size:12px;font-weight:700}
+.face .pc[data-c="b"]{rotate:180deg}.card label input[type=checkbox]{display:inline}
 </style>
 </head>
 <body>
@@ -401,6 +402,7 @@ header a[title="Support VTC"]{display:none}
       <button class="tile" data-go="play"><i>🤖</i><b>Lawan Bot</b><small id="botNow"></small></button>
       <button class="tile" data-go="board" id="resume"></button>
       <button class="tile" data-go="vision"><i>👁️</i><b>Vision</b><small id="visBest"></small></button>
+      <button class="tile" data-go="duo"><i>🤝</i><b>Main Berdua</b><small>Dua pemain, satu HP, pakai jam</small></button>
       <button class="tile" data-go="openings"><i>📖</i><b>Pembukaan</b><small>Lihat dan hafalkan langkah teori</small></button>
       <button class="tile" data-go="miss"><i>🎯</i><b>Latih Kesalahan</b><small id="missCount"></small></button>
     </div>
@@ -430,6 +432,13 @@ header a[title="Support VTC"]{display:none}
   <button class="x" id="opClose">×</button><h3>📖 Pembukaan</h3>
   <input id="opFind" placeholder="Cari, mis. Sisilia" autocomplete="off" style="width:100%;margin:12px 0 4px">
   <div id="opList"></div>
+</div></div>
+
+<div class="ov" id="duo"><div class="card">
+  <button class="x" id="duoClose">×</button><h3>🤝 Main Berdua</h3>
+  <label>Waktu<select id="tc"><option value="0">Tanpa waktu</option><option value="3+2">3 menit + 2 detik</option><option value="5+0">5 menit</option><option value="10+0">10 menit</option></select></label>
+  <label><input type="checkbox" id="face"> Putar bidak Hitam (duduk berhadapan)</label>
+  <div class="two"><button class="go" id="duoStart">Mulai</button></div>
 </div></div>
 
 <div class="ov" id="search"><div class="card">
@@ -680,6 +689,7 @@ function tryMove(from,to,promo){
   if(!x)return false;
   if(puzzle)return puzzleMove(x);
   if(bot){stop();expMove=expChess.move({from,to,promotion:promo||'q'}); // tambah ke riwayat game
+    if(bot.duo){duoMoved();clearSel();hush();moveSound(x,landing());render();return true}
     bot.say=botSays(expMove,true);
     clearSel();hush();moveSound(x,landing());render();botReply();return true}
   stop();stopLine();
@@ -696,7 +706,7 @@ function tryMove(from,to,promo){
   return true;
 }
 function stopLine(){clearInterval(lineTimer);lineText=''}
-function leaveExplore(){if(puzzle){flipped=puzzle.was;puzzle=null;buildBoard()}Object.values(squares).forEach(q=>q.classList.remove('pre'));bot=null;stopLine();retry=null;reveal=false;expMode=false;expChess=expMove=null;clearSel()}
+function leaveExplore(){clearInterval(duoTimer);$('board').classList.remove('face');if(puzzle){flipped=puzzle.was;puzzle=null;buildBoard()}Object.values(squares).forEach(q=>q.classList.remove('pre'));bot=null;stopLine();retry=null;reveal=false;expMode=false;expChess=expMove=null;clearSel()}
 $('backExp').onclick=()=>{if(retry)return nav(retry.n);leaveExplore();render()};
 function startRetry(n){go(n-1,false);retry={n,m:moves[n-1]};render()}
 $('retry').onclick=()=>{stop();startRetry(retry?retry.n:cur)};
@@ -724,7 +734,7 @@ function drawPieces(){
       el=[...free].find(e=>e.k[0]===w.k[0]&&(e.k[1]==='P'||w.k[1]==='P')&&d(e)<=1.5);
       if(el){el.k=w.k;const node=el;setTimeout(()=>node.style.backgroundImage=pieceUrl(node.k),ms)}
     }
-    if(!el){el=document.createElement('div');el.className='pc';el.k=w.k;el.style.backgroundImage=pieceUrl(w.k);place(el,w.sq);board.append(el)}
+    if(!el){el=document.createElement('div');el.className='pc';el.k=w.k;el.dataset.c=w.k[0];el.style.backgroundImage=pieceUrl(w.k);place(el,w.sq);board.append(el)}
     take(w,el);
   });
   // bidak yang dimakan baru hilang ketika penyerangnya sampai
@@ -842,9 +852,9 @@ function players(){
   new Chess(fenAt(cur)).board().flat().forEach(p=>p&&(count[p.color]+=V[p.type]/100));
   [['pTop',flipped?'w':'b'],['pBot',flipped?'b':'w']].forEach(([id,c])=>{
     const got=moves.slice(0,bot||puzzle?0:cur).filter(m=>m.color===c&&m.captured).map(m=>m.captured).sort((a,b)=>V[a]-V[b]);
-    const diff=Math.round(count[c]-count[c==='w'?'b':'w']),n=bot?{username:c===bot.side?'Kamu':theBot().name}:puzzle?{username:c==='w'?'Putih':'Hitam'}:names[c];
+    const diff=Math.round(count[c]-count[c==='w'?'b':'w']),n=bot?{username:bot.duo?(c==='w'?'Putih':'Hitam'):c===bot.side?'Kamu':theBot().name}:puzzle?{username:c==='w'?'Putih':'Hitam'}:names[c];
     const clk=clockOf(c),turn=new Chess(fenAt(cur)).turn()===c;
-    $(id).innerHTML=`<div class="av">${bot&&c!==bot.side?theBot().face:bot||puzzle?(c==='w'?'♙':'♟'):face(c)}</div><div>${esc(n.username)} <small>${n.rating?'('+esc(n.rating)+')':''}</small><div class="cap">${got.map(p=>G[p]).join('')}${diff>0?`<b>+${diff}</b>`:''}</div></div>${clk!=null&&!expMode?`<div class="clock ${c} ${turn?'turn':''}">${showClock(clk)}</div>`:''}`;
+    $(id).innerHTML=`<div class="av">${bot&&!bot.duo&&c!==bot.side?theBot().face:bot||puzzle?(c==='w'?'♙':'♟'):face(c)}</div><div>${esc(n.username)} <small>${n.rating?'('+esc(n.rating)+')':''}</small><div class="cap">${got.map(p=>G[p]).join('')}${diff>0?`<b>+${diff}</b>`:''}</div></div>${clk!=null&&!expMode?`<div class="clock ${c} ${turn?'turn':''}">${showClock(clk)}</div>`:''}${bot?.time?`<div class="clock ${c} ${turn?'turn':''}" data-clock="${c}">${showClock(bot.time[c])}</div>`:''}`;
   });
 }
 
@@ -1360,6 +1370,12 @@ function coach(){
     $('vs').style.display='none';
     if(solved)mood({tag:'mate'});
   }
+  if(bot?.duo){
+    const side=expChess.turn()==='w'?'Putih':'Hitam';
+    $('title').textContent='🤝 Main Berdua';
+    $('text').textContent=expChess.game_over()||bot.over?'Game selesai.':expChess.in_check()?`Skak! Giliran ${side}.`:`Giliran ${side}.`;
+    $('undo').style.display=!bot.over&&expChess.history().length?'':'none';
+  }
   const spoken=$('text').textContent,key=spoken+'|'+cur;
   if(key!==said){
     said=key;
@@ -1383,6 +1399,7 @@ function graph(){
   x.fillStyle='#81b64c';x.fillRect(px(cur)-2,0,4,H);
 }
 function takeback(){
+  if(bot.duo){if(!expChess.undo())return;bot.side=expChess.turn();expMove=expChess.history({verbose:true}).pop()||null;clearSel();return render()}
   const mine=bot.side,n=expChess.turn()===mine?2:1;
   if(expChess.history().length<n)return;
   for(let i=0;i<n;i++)expChess.undo();
@@ -1391,6 +1408,7 @@ function takeback(){
 }
 function endBot(resigned){
   if(!bot||bot.over)return;
+  if(bot.duo)return endDuo(resigned===true?expChess.turn():null);
   bot.over=true;
   const mine=bot.side,mate=expChess.in_checkmate(),won=!resigned&&mate&&expChess.turn()!==mine,draw=!resigned&&!mate;
   expChess.header('Result',draw?'1/2-1/2':(won===(mine==='w'))?'1-0':'0-1');
@@ -1403,12 +1421,13 @@ $('undo').onclick=()=>takeback();
 $('resign').onclick=()=>endBot(true);
 $('endClose').onclick=()=>$('end').classList.remove('show');
 $('endAgain').onclick=()=>{
+  if(bot.duo){$('end').classList.remove('show');return startDuo()}
   const{fen,side}=bot;$('end').classList.remove('show');
   expChess=new Chess(fen);expMove=null;bot={side,thinking:false,fen};clearSel();showPre();render();
   if(expChess.turn()!==side)botReply();
 };
 $('endReview').onclick=()=>{
-  const side=bot.side,me={username:'Kamu'},cpu={username:theBot().name};
+  const duo=bot.duo,side=duo?'w':bot.side,me={username:duo?'Putih':'Kamu'},cpu={username:duo?'Hitam':theBot().name};
   const g={pgn:expChess.pgn(),white:side==='w'?me:cpu,black:side==='b'?me:cpu};
   $('end').classList.remove('show');
   if(load(g,'')){flipped=side==='b';buildBoard();render();$('main').click()}
@@ -1525,6 +1544,41 @@ $('opList').onclick=e=>{
   flipped=mode==='b';buildBoard();puzzle.side=mode;
   if(mode==='b'){puzzle.wait=true;render();puzzleReply(puzzle)}else render();
 };
+/* ---------- Main Berdua di satu HP ---------- */
+let duoTimer=null;
+function startDuo(){
+  const tc=cfg.tc||'0',[min,inc]=tc.split('+').map(Number);
+  clearInterval(duoTimer);stop();drill=null;leaveExplore();flipped=false;buildBoard();
+  expMode=true;expChess=new Chess();expEval=0;expMove=null;
+  bot={duo:true,side:'w',thinking:false,fen:START,inc:inc||0,time:min?{w:min*60,b:min*60}:null};
+  board.classList.toggle('face',!!cfg.face);render();
+  if(!bot.time)return;
+  const game=bot;let last=performance.now();
+  duoTimer=setInterval(()=>{
+    const now=performance.now(),dt=(now-last)/1000;last=now;
+    if(bot!==game||game.over)return clearInterval(duoTimer);
+    if(!expChess.history().length||expChess.game_over())return; // jam mulai setelah langkah pertama
+    const c=expChess.turn();game.time[c]=Math.max(0,game.time[c]-dt);
+    const el=document.querySelector(`[data-clock="${c}"]`);if(el)el.textContent=showClock(Math.ceil(game.time[c]*10)/10);
+    if(!game.time[c])endDuo(c);
+  },100);
+}
+function duoMoved(){ // tambahan waktu untuk yang baru jalan, lalu giliran pindah
+  if(bot.time)bot.time[bot.side]+=bot.inc;
+  bot.side=expChess.turn();
+}
+function endDuo(loser){ // loser: warna yang menyerah atau kehabisan waktu
+  if(bot.over)return;
+  bot.over=true;clearInterval(duoTimer);
+  const mate=expChess.in_checkmate(),lost=loser||(mate?expChess.turn():null);
+  expChess.header('Result',lost?(lost==='w'?'0-1':'1-0'):'1/2-1/2');
+  $('endTitle').textContent=lost?`🏆 ${lost==='w'?'Hitam':'Putih'} menang`:'🤝 Remis';
+  $('endText').textContent=mate?'Selesai dengan skakmat.':loser?(bot.time&&!bot.time[loser]?'Waktu habis.':'Lawannya menyerah.'):'Tidak ada yang bisa menang.';
+  $('endReview').disabled=!expChess.history().length;
+  render();$('end').classList.add('show');
+}
+$('duoClose').onclick=()=>$('duo').classList.remove('show');
+$('duoStart').onclick=()=>{cfg.tc=$('tc').value;cfg.face=$('face').checked;saveCfg();$('duo').classList.remove('show');hideHome();startDuo()};
 async function startPuzzle(random){
   const btn=$('puz');btn.disabled=true;$('status').textContent='Mengambil puzzle...';
   try{
@@ -1945,6 +1999,8 @@ $('home').addEventListener('click',async e=>{
     if(puzzle)hideHome();else $('homeErr').textContent=$('status').textContent;
   }else if(go_==='play'){
     showBots();
+  }else if(go_==='duo'){
+    $('tc').value=cfg.tc||'0';$('face').checked=!!cfg.face;$('duo').classList.add('show');
   }else if(go_==='openings'){
     $('opFind').value='';listOpenings();$('openings').classList.add('show');
   }else if(go_==='vision'){
@@ -1970,7 +2026,7 @@ $('bots').addEventListener('click',e=>{ // tombol warna di jendela pilih bot
 
 if(!openShared()){openLast();showHome()}
 /* ---------- Pasang sebagai aplikasi + mode offline ---------- */
-const VERSION='2.1';$('ver').textContent=VERSION;
+const VERSION='2.2';$('ver').textContent=VERSION;
 if(location.protocol==='https:'||location.hostname==='localhost'){
   const icon=size=>{
     const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');
